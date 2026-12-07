@@ -2,6 +2,7 @@ using FileAnalysisService.Entity.Abstractions;
 using FileAnalysisService.Entity.Models;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace FileAnalysisService.Infrastructure.Persistence.Repositories;
 
 internal sealed class BuildReportRepository : IBuildReportRepository

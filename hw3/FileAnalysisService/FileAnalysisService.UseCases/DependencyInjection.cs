@@ -1,3 +1,4 @@
+using FileAnalysisService.UseCases.Analysis;
 using FileAnalysisService.UseCases.Reports;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +11,7 @@ public static class DependencyInjection
         services.AddScoped<AnalyzeSubmissionUseCase>();
         services.AddScoped<GetReportUseCase>();
         services.AddScoped<GetReportsByAssignmentUseCase>();
+        services.AddSingleton<IFileAnalyzer, Analyzer>();
         return services;
     }
 }

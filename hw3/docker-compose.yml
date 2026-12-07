@@ -1,4 +1,6 @@
 services:
+
+  # File Storing Service + его БД
   store-db:
     image: postgres:16
     environment:
@@ -14,7 +16,7 @@ services:
       retries: 10
       start_period: 5s
     ports:
-      - "5432:5432"       # для отладки через psql/DBeaver; в проде убрать
+      - "5432:5432"       # убрать
 
   file-storing-service:
     build:
@@ -22,7 +24,7 @@ services:
       dockerfile: FileStoringService/FileStoringService.Web/Dockerfile
     depends_on:
       store-db:
-        condition: service_healthy     # ← критично
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: "Host=store-db;Port=5432;Database=store;Username=store;Password=store"
@@ -30,14 +32,55 @@ services:
     volumes:
       - storage-data:/data/storage
     ports:
-      - "8081:8080"      # 8081 на хосте → 8080 в контейнере
+      - "8081:8080"       # убрать
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 10s
+      start_period: 15s
+
+  # File Analysis Service + его БД
+  analysis-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: analysis
+      POSTGRES_USER: analysis
+      POSTGRES_PASSWORD: analysis
+    volumes:
+      - analysis-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analysis -d analysis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    ports:
+      - "5433:5432"       # убрать
+
+  file-analysis-service:
+    build:
+      context: .
+      dockerfile: FileAnalysisService/FileAnalysisService.Web/Dockerfile
+    depends_on:
+      analysis-db:
+        condition: service_healthy
+      file-storing-service:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: "Host=analysis-db;Port=5432;Database=analysis;Username=analysis;Password=analysis"
+      Store__BaseUrl: "http://file-storing-service:8080"
+    ports:
+      - "8082:8080"       # убрать
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
 
 volumes:
   store-db-data:
+  analysis-db-data:
   storage-data:

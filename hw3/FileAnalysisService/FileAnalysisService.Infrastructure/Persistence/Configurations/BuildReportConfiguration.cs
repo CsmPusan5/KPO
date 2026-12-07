@@ -1,5 +1,4 @@
 using FileAnalysisService.Entity.Models;
-using FileAnalysisService.Entity.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -28,45 +27,35 @@ internal sealed class BuildReportConfiguration : IEntityTypeConfiguration<BuildR
         // Идемпотентность: один отчёт на SubmissionId.
         b.HasIndex(r => r.SubmissionId).IsUnique();
 
-        // Главный запрос: сводка преподавателя по заданию.
+        // Сводка преподавателя по заданию.
         b.HasIndex(r => r.AssignmentId);
-
-        // "Покажи мне только красные по заданию".
         b.HasIndex(r => new { r.AssignmentId, r.IsSuccessful });
 
-        // Проверки в отдельной таблице
-        var checks = b.OwnsMany(r => r.Checks, cb =>
+        // Чеки — owned collection в отдельной таблице.
+        b.OwnsMany(r => r.Checks, cb =>
         {
             cb.ToTable("build_report_checks");
-            cb.Property<int>("id").HasColumnName("id").ValueGeneratedOnAdd();
-            cb.HasKey("id");
             cb.WithOwner().HasForeignKey("report_id");
 
+            cb.Property<int>("id").ValueGeneratedOnAdd();
+            cb.HasKey("id");
+
             cb.Property(c => c.Code)
-                .HasColumnName("code")
                 .HasConversion<string>()
                 .HasMaxLength(64)
                 .IsRequired();
 
             cb.Property(c => c.Outcome)
-                .HasColumnName("outcome")
                 .HasConversion<string>()
                 .HasMaxLength(16)
                 .IsRequired();
 
             cb.Property(c => c.Message)
-                .HasColumnName("message")
                 .HasMaxLength(512)
                 .IsRequired();
 
             cb.Property(c => c.Detail)
-                .HasColumnName("detail")
                 .HasMaxLength(2048);
-
-            // Один CheckCode не должен встречаться дважды в отчёте.
-            cb.HasIndex("report_id", "code").IsUnique();
         });
-
-        checks.UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

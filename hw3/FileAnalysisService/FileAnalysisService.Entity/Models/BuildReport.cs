@@ -22,17 +22,24 @@ public sealed class BuildReport
     public string OriginalFileName { get; private set; } = null!;
     public long FileSizeBytes { get; private set; }
 
+    // Вердикт
     public bool IsSuccessful { get; private set; }
 
-    public IReadOnlyList<CheckResult> Checks { get; private set; } = Array.Empty<CheckResult>();
+    // Проверки
+    private readonly List<CheckResult> _checks = new();
+    public IReadOnlyList<CheckResult> Checks => _checks;
 
-    // ── Метаданные прогона ──────────────────────────────────
+    // Метаданные прогона
     public string AnalyzerVersion { get; private set; } = null!;
     public TimeSpan Duration { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
-    private BuildReport() { } // для EF
+    private BuildReport() { }
 
+    /// <summary>
+    /// Единственный способ создать отчёт. Все инварианты проверяются здесь,
+    /// IsSuccessful вычисляется из чеков — снаружи подменить нельзя.
+    /// </summary>
     public static BuildReport Create(
         Guid submissionId,
         Guid artifactId,
@@ -42,7 +49,8 @@ public sealed class BuildReport
         string originalFileName,
         long fileSizeBytes,
         IReadOnlyList<CheckResult> checks,
-        TimeSpan duration, string analyzerVersion)
+        TimeSpan duration,
+        string analyzerVersion)
     {
         if (submissionId == Guid.Empty)
             throw new DomainException("SubmissionId is required.");
@@ -58,8 +66,12 @@ public sealed class BuildReport
             throw new DomainException("OriginalFileName is required.");
         if (fileSizeBytes < 0)
             throw new DomainException("FileSizeBytes cannot be negative.");
+        if (checks is null || checks.Count == 0)
+            throw new DomainException("At least one check is required.");
+        if (string.IsNullOrWhiteSpace(analyzerVersion))
+            throw new DomainException("AnalyzerVersion is required.");
 
-        return new BuildReport
+        var report = new BuildReport
         {
             Id = Guid.NewGuid(),
             SubmissionId = submissionId,
@@ -69,12 +81,14 @@ public sealed class BuildReport
             StudentName = studentName.Trim(),
             OriginalFileName = originalFileName.Trim(),
             FileSizeBytes = fileSizeBytes,
-            Checks = checks,
-            IsSuccessful = !checks.Any(c => c.IsBlockingFailure),
+            AnalyzerVersion = analyzerVersion.Trim(),
             Duration = duration,
-            AnalyzerVersion = analyzerVersion,
             CreatedAtUtc = DateTime.UtcNow
         };
-    }
 
+        report._checks.AddRange(checks);
+        report.IsSuccessful = !report._checks.Any(c => c.IsBlockingFailure);
+
+        return report;
+    }
 }
