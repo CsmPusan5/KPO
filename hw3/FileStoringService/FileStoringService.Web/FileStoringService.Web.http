@@ -1,0 +1,6 @@
+@FileStoringService.Web_HostAddress = http://localhost:5009
+
+GET {{FileStoringService.Web_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

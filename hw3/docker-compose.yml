@@ -1,0 +1,43 @@
+services:
+  store-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: store
+      POSTGRES_USER: store
+      POSTGRES_PASSWORD: store
+    volumes:
+      - store-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d store"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    ports:
+      - "5432:5432"       # для отладки через psql/DBeaver; в проде убрать
+
+  file-storing-service:
+    build:
+      context: .
+      dockerfile: FileStoringService/FileStoringService.Web/Dockerfile
+    depends_on:
+      store-db:
+        condition: service_healthy     # ← критично
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: "Host=store-db;Port=5432;Database=store;Username=store;Password=store"
+      Storage__RootPath: "/data/storage"
+    volumes:
+      - storage-data:/data/storage
+    ports:
+      - "8081:8080"      # 8081 на хосте → 8080 в контейнере
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  store-db-data:
+  storage-data:

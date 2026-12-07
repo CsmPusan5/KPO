@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="FileStoringService.Entity/FileStoringService.Entity.csproj" />
+  <Project Path="FileStoringService.Infrustructure/FileStoringService.Infrustructure.csproj" />
+  <Project Path="FileStoringService.UseCases/FileStoringService.UseCases.csproj" />
+  <Project Path="FileStoringService.Web/FileStoringService.Web.csproj" />
+</Solution>
