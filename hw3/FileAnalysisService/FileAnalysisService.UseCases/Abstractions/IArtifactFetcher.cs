@@ -1,6 +1,5 @@
-namespace FileAnalysisService.Entity.Abstractions;
+namespace FileAnalysisService.UseCases.Abstractions;
 
-// Что приходит из Store: поток + метаданные.
 public sealed record FetchedArtifact(
     Stream Content,
     string OriginalFileName,
@@ -10,9 +9,11 @@ public sealed record FetchedArtifact(
     public ValueTask DisposeAsync() => Content.DisposeAsync();
 }
 
-// Порт для артефакта
 public interface IArtifactFetcher
 {
-    // Скачать артефакт по идентификатору.
+    /// <summary>
+    /// Скачать артефакт из Store. Бросает <see cref="Exceptions.ArtifactUnavailableException"/>,
+    /// если Store вернул 404 (артефакта нет) или 502 (Store недоступен).
+    /// </summary>
     Task<FetchedArtifact> FetchAsync(Guid artifactId, CancellationToken ct = default);
 }
