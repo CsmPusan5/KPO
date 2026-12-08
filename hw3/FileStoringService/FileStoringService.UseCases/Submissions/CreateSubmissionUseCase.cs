@@ -33,18 +33,18 @@ public sealed class CreateSubmissionUseCase
     public async Task<CreateSubmissionResult> ExecuteAsync(
         CreateSubmissionCommand cmd, CancellationToken ct)
     {
-        // 1) Валидация метаданных через VO — бросит DomainException -> 400.
+        // Валидация метаданных через VO - бросит DomainException -> 400.
         var studentId   = StudentId.Create(cmd.StudentId);
         var studentName = StudentName.Create(cmd.StudentName);
         var fileName    = FileName.Create(cmd.OriginalFileName);
         var contentType = ContentType.Create(cmd.ContentType);
 
-        // 2) Существование задания.
+        // Существование задания.
         var assignment = await _assignments.GetByIdAsync(cmd.AssignmentId, ct);
         if (assignment is null)
             throw new EntityNotFoundException(nameof(Assignment), cmd.AssignmentId);
 
-        // 3) Запись физического файла. Лимит — доменный FileSize.MaxBytes.
+        // Запись физического файла.
         StoredFile stored;
         try
         {
@@ -52,7 +52,6 @@ public sealed class CreateSubmissionUseCase
         }
         catch (StorageLimitExceededException ex)
         {
-            // Техническое исключение -> доменное (Web отобразит в 413).
             throw new DomainException(ex.Message, ex);
         }
 
@@ -62,7 +61,7 @@ public sealed class CreateSubmissionUseCase
             throw new DomainException("Uploaded file is empty.");
         }
 
-        // 4) Атомарное сохранение Artifact + Submission в одной транзакции.
+        // Атомарное сохранение Artifact + Submission в одной транзакции.
         try
         {
             var artifact = new Artifact(
@@ -73,14 +72,13 @@ public sealed class CreateSubmissionUseCase
 
             await _artifacts.AddAsync(artifact, ct);
             await _submissions.AddAsync(submission, ct);
-            await _uow.SaveChangesAsync(ct);   // EF завернёт оба INSERT в одну транзакцию
+            await _uow.SaveChangesAsync(ct);
 
             return new CreateSubmissionResult(
                 submission.Id, artifact.Id, submission.SubmittedAtUtc);
         }
         catch
         {
-            // БД упала — убираем уже записанный файл.
             await _storage.DeleteAsync(stored.StorageKey, CancellationToken.None);
             throw;
         }

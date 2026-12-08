@@ -20,8 +20,6 @@ public sealed class ArtifactsController : ControllerBase
         var download = await _get.ExecuteAsync(id, ct);
         try
         {
-            // File() забирает поток во владение и Dispose'ит его после отправки.
-            // Content-Disposition: attachment; filename=<оригинальное имя из БД>.
             return File(
                 fileStream: download.Content,
                 contentType: download.Metadata.ContentType,
@@ -29,7 +27,6 @@ public sealed class ArtifactsController : ControllerBase
         }
         catch
         {
-            // File() может упасть до передачи потока — тогда закрываем сами.
             await download.DisposeAsync();
             throw;
         }

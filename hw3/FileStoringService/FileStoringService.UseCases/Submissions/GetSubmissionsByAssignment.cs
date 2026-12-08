@@ -24,7 +24,6 @@ public sealed class GetSubmissionsByAssignmentUseCase
     public async Task<IReadOnlyList<SubmissionDto>> ExecuteAsync(
         Guid assignmentId, CancellationToken ct)
     {
-        // Задание должно существовать — иначе 404.
         if (await _assignments.GetByIdAsync(assignmentId, ct) is null)
             throw new EntityNotFoundException(nameof(Assignment), assignmentId);
 
@@ -32,7 +31,6 @@ public sealed class GetSubmissionsByAssignmentUseCase
         if (submissions.Count == 0)
             return Array.Empty<SubmissionDto>();
 
-        // Один запрос за всеми артефактами — избегаем N+1.
         var artifacts = await _artifacts.GetByIdsAsync(
             submissions.Select(s => s.ArtifactId), ct);
         var byId = artifacts.ToDictionary(a => a.Id);
@@ -40,7 +38,7 @@ public sealed class GetSubmissionsByAssignmentUseCase
         return submissions
             .Select(s =>
             {
-                var art = byId[s.ArtifactId]; // инвариант: Submission ссылается на существующий Artifact
+                var art = byId[s.ArtifactId]; 
                 return new SubmissionDto(
                     s.Id,
                     s.AssignmentId,

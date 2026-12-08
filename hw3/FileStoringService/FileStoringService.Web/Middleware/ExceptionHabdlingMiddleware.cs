@@ -76,12 +76,9 @@ public sealed class ExceptionHandlingMiddleware
         BadHttpRequestException
             => (StatusCodes.Status400BadRequest, "Malformed request"),
 
-        // StorageLimitExceeded обёрнут в DomainException → ищем по цепочке InnerException.
         _ when ContainsInner<StorageLimitExceededException>(ex)
             => (StatusCodes.Status413PayloadTooLarge, "File too large"),
 
-        // Postgres unique violation (23505) → 409 Conflict.
-        // Страховка на случай гонки, если проверка в UseCase не сработала.
         _ when TryGetUniqueViolation(ex, out _)
             => (StatusCodes.Status409Conflict, "Duplicate value for unique constraint"),
 
@@ -98,10 +95,6 @@ public sealed class ExceptionHandlingMiddleware
         return false;
     }
 
-    /// <summary>
-    /// Ищет в цепочке исключений Npgsql.PostgresException с SqlState == "23505".
-    /// Через рефлексию, чтобы Web не зависел от пакета Npgsql напрямую.
-    /// </summary>
     private static bool TryGetUniqueViolation(Exception ex, out string? constraint)
     {
         constraint = null;

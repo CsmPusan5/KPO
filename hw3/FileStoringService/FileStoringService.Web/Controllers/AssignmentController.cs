@@ -44,8 +44,7 @@ public sealed class AssignmentsController : ControllerBase
     }
 
     /// <summary>
-    /// Сводка сдач по заданию. Gateway дополнит её отчётами из Analysis
-    /// и вернёт клиенту склейку «Submission + BuildReport».
+    /// Сводка сдач по заданию.
     /// </summary>
     [HttpGet("{id:guid}/submissions")]
     [ProducesResponseType(typeof(IReadOnlyList<SubmissionDto>), StatusCodes.Status200OK)]

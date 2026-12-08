@@ -17,25 +17,42 @@ builder.Services.AddUseCases();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-Console.WriteLine(">>> STEP 1: before builder.Build");
+
 var app = builder.Build();
 
-Console.WriteLine(">>> STEP 2: after builder.Build");
-
+// Миграции
 using (var scope = app.Services.CreateScope())
 {
-    Console.WriteLine(">>> STEP 3: in scope");
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     var db = scope.ServiceProvider.GetRequiredService<AnalysisDbContext>();
-    Console.WriteLine(">>> STEP 4: db resolved");
+
+    logger.LogInformation(
+        "EF: context assembly = {Assembly}",
+        typeof(AnalysisDbContext).Assembly.GetName().Name);
 
     var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
-    Console.WriteLine($">>> STEP 5: pending = [{string.Join(", ", pending)}]");
+    logger.LogInformation("EF: pending migrations = [{Pending}]", string.Join(", ", pending));
 
     await db.Database.MigrateAsync();
-    Console.WriteLine(">>> STEP 6: migrated");
+
+    var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+    logger.LogInformation("EF: applied migrations = [{Applied}]", string.Join(", ", applied));
 }
 
-Console.WriteLine(">>> STEP 7: before MapControllers");
+// Pipeline
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "My FileAnalysisService V1");
+    });
+}
+
 app.MapControllers();
-Console.WriteLine(">>> STEP 8: before Run");
+app.MapHealthChecks("/health");
 app.Run();
+
+public partial class Program;

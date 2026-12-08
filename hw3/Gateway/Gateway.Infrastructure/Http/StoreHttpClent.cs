@@ -77,18 +77,29 @@ internal sealed class StoreHttpClient : IStoreClient
     public async Task<StoreArtifactStream> DownloadArtifactAsync(
         Guid artifactId, CancellationToken ct = default)
     {
-        using var response = await SendAsync(
+        var response = await SendAsync(
             () => _http.GetAsync($"/artifacts/{artifactId}/download",
                 HttpCompletionOption.ResponseHeadersRead, ct), ct);
-        await EnsureSuccess(response, "artifact", artifactId);
+        try
+        {
+            await EnsureSuccess(response, "artifact", artifactId);
 
-        var stream = await response.Content.ReadAsStreamAsync(ct);
-        var fileName = ExtractFileName(response) ?? $"{artifactId}.bin";
-        var contentType = response.Content.Headers.ContentType?.MediaType
-                          ?? "application/octet-stream";
-        var sizeBytes = response.Content.Headers.ContentLength;
+            var stream = await response.Content.ReadAsStreamAsync(ct);
+            var fileName = ExtractFileName(response) ?? $"{artifactId}.bin";
+            var contentType = response.Content.Headers.ContentType?.MediaType
+                            ?? "application/octet-stream";
+            var sizeBytes = response.Content.Headers.ContentLength;
 
-        return new StoreArtifactStream(stream, fileName, contentType, sizeBytes);
+            // response переезжает во владение StoreArtifactStream —
+            // закроется в DisposeAsync, после того как MVC дочитает поток.
+            return new StoreArtifactStream(
+                stream, fileName, contentType, sizeBytes, owner: response);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     // Helpers

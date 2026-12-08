@@ -30,7 +30,6 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
 
         b.Property(s => s.SubmittedAtUtc).HasColumnName("submitted_at_utc").IsRequired();
 
-        // FK на уровне БД — без navigation-свойств (Entity остаётся чистым).
         b.HasOne<Assignment>().WithMany()
             .HasForeignKey(s => s.AssignmentId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -39,7 +38,7 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
             .HasForeignKey(s => s.ArtifactId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        b.HasIndex(s => s.AssignmentId);        // главный запрос: сводка по заданию
-        b.HasIndex(s => new { s.AssignmentId, s.StudentId });  // «сдачи одного студента по ДЗ»
+        b.HasIndex(s => s.AssignmentId);
+        b.HasIndex(s => new { s.AssignmentId, s.StudentId });
     }
 }

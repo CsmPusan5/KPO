@@ -7,7 +7,7 @@ namespace FileStoringService.Entity.ValueObjects;
 public sealed record AssignmentCode
 {
     private static readonly Regex Pattern = new(
-        @"^[A-Za-z]{1,8}[-_]?[0-9]{1,4}$",
+        @"^[A-Za-z][A-Za-z0-9_-]{0,31}$",
         RegexOptions.Compiled);
 
     public string Value { get; }
