@@ -1,0 +1,118 @@
+# ═══════════════════════════════════════════════════════════════════
+# «ВышBuild» — микросервисная серверная часть
+# ═══════════════════════════════════════════════════════════════════
+# Снаружи доступен только Gateway (:8080).
+#
+# Запуск:  docker compose up --build -d
+# Стоп:    docker compose down        (данные в volume'ах остаются)
+# Сброс:   docker compose down -v     (удаляет данные, чистый старт)
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+
+  # File Storing Service + его БД
+  store-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: "store"
+      POSTGRES_USER: "store"
+      POSTGRES_PASSWORD: "store"
+    volumes:
+      - store-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d store"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  file-storing-service:
+    build:
+      context: .
+      dockerfile: FileStoringService/FileStoringService.Web/Dockerfile
+    depends_on:
+      store-db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__Postgres: "Host=store-db;Port=5432;Database=store;Username=store;Password=store"
+      Storage__RootPath: "/data/storage"
+    volumes:
+      - storage-data:/data/storage
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+  # File Analysis Service + его БД
+  analysis-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: "analysis"
+      POSTGRES_USER: "analysis"
+      POSTGRES_PASSWORD: "analysis"
+    volumes:
+      - analysis-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analysis -d analysis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  file-analysis-service:
+    build:
+      context: .
+      dockerfile: FileAnalysisService/FileAnalysisService.Web/Dockerfile
+    depends_on:
+      analysis-db:
+        condition: service_healthy
+      file-storing-service:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__Postgres: "Host=analysis-db;Port=5432;Database=analysis;Username=analysis;Password=analysis"
+      Store__BaseUrl: "http://file-storing-service:8080"
+      Store__TimeoutSeconds: "60"
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  # API Gateway
+  gateway:
+    build:
+      context: .
+      dockerfile: Gateway/Gateway.Web/Dockerfile
+    depends_on:
+      file-storing-service:
+        condition: service_healthy
+      file-analysis-service:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      Store__BaseUrl: "http://file-storing-service:8080"
+      Store__TimeoutSeconds: "30"
+      Analysis__BaseUrl: "http://file-analysis-service:8080"
+      Analysis__TimeoutSeconds: "90"
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  store-db-data:
+  analysis-db-data:
+  storage-data:
